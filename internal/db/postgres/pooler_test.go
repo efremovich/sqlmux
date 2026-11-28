@@ -77,9 +77,10 @@ func startup(c net.Conn) ([]byte, error) {
 }
 
 // A pooler that refuses the read-only startup parameter is no dead end:
-// Connect dials again without it and sets read-only on the first query (§8.2).
-// A direct server takes the parameter and stays read-only after RESET / DISCARD
-// ALL; a pooler's SET does not come back, which §8.2 notes.
+// Connect dials again without it, and sets nothing in its place (§8.2): a
+// session-level SET stays on the backend, which a transaction-mode pooler
+// hands to the next client, whose writes would fail with 25006. Info.Pooled
+// tells the app.
 func TestConnectThroughPooler(t *testing.T) {
 	u, err := url.Parse(IntegrationDSN(t))
 	if err != nil {
@@ -89,16 +90,31 @@ func TestConnectThroughPooler(t *testing.T) {
 	q := u.Query()
 	q.Set("sslmode", "disable")
 	u.RawQuery = q.Encode()
-	c, _, err := Connect(context.Background(), u.String(), "", true)
+	c, info, err := Connect(context.Background(), u.String(), "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	ctx := context.Background()
-	if r, err := c.Query(ctx, "show default_transaction_read_only"); err != nil || r.Rows[0][0].S != "on" {
-		t.Fatalf("read only: %v %v", r.Rows, err)
+	if !info.Pooled {
+		t.Fatal("Info.Pooled is false behind a pooler that refused the parameter")
 	}
-	if _, err := c.Query(ctx, "create table t_pooler (n int)"); sqlState(err) != "25006" {
-		t.Fatalf("a write went through: %v", err)
+	ctx := context.Background()
+	if r, err := c.Query(ctx, "show default_transaction_read_only"); err != nil || r.Rows[0][0].S != "off" {
+		t.Fatalf("a session-level read-only was left on the backend: %v %v", r.Rows, err)
+	}
+}
+
+// A direct server takes the parameter: read-only, and not Pooled.
+func TestConnectDirectIsNotPooled(t *testing.T) {
+	c, info, err := Connect(context.Background(), IntegrationDSN(t), "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if info.Pooled {
+		t.Fatal("Info.Pooled is true on a direct connection")
+	}
+	if r, err := c.Query(context.Background(), "show default_transaction_read_only"); err != nil || r.Rows[0][0].S != "on" {
+		t.Fatalf("read only: %v %v", r.Rows, err)
 	}
 }

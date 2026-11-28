@@ -33,6 +33,7 @@ keyword_case      = "lower"            # lower | upper | preserve, for formattin
 formatprg         = ""                 # a command to format with instead of the built-in sql-formatter, e.g. "pg_format -"
 autopairs         = true               # typing a bracket or quote adds its other half
 confirm_dangerous = true               # ask before DELETE / UPDATE without WHERE, DROP, TRUNCATE, and saves that delete rows
+export_dir        = "~/dbData"         # where exported CSV / JSON files go
 
 [ui]
 tips = true                            # a feature tip in the status bar

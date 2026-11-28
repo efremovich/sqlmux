@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -72,10 +73,11 @@ func TestResultPaging(t *testing.T) {
 		t.Errorf("the log:\n%s", logText(a))
 	}
 	// the export is of the page shown, its name saying which
-	t.Chdir(t.TempDir())
+	dir := t.TempDir()
+	exportDir = dir
 	a.run("result.export", 0)
 	press(t, a, "<CR>")
-	if data, err := os.ReadFile(fmt.Sprintf("query_1-%d-p2.csv", tab(1).run.seq)); err != nil || strings.Count(string(data), "\n") != 4 {
+	if data, err := os.ReadFile(filepath.Join(dir, fmt.Sprintf("query_1-%d-p2.csv", tab(1).run.seq))); err != nil || strings.Count(string(data), "\n") != 4 {
 		t.Errorf("export of page 2: %q %v, toast %q", data, err, a.toast)
 	}
 	if tab(2).page.Rows == nil || tab(2).offset != 0 {

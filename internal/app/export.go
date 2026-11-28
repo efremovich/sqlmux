@@ -183,8 +183,8 @@ type exportDone struct {
 	cut      bool // the source stopped at its budget: the file is a part (§8.7)
 }
 
-// export writes what the dropdown's item at is, a file in the current
-// directory named after the table or the result (§7.6「导出」). Another export
+// export writes what the dropdown's item at is, a file in ~/dbData named
+// after the table or the result (§7.6「导出」). Another export
 // of the same table or result still going is refused; the rows of all come
 // on the connection, which is busy till they have, C-c cancelling.
 func (a *App) export(src exportSrc, at int) tea.Cmd {
@@ -200,7 +200,7 @@ func (a *App) export(src exportSrc, at int) tea.Cmd {
 	if all && src.all != nil {
 		base = src.all.base
 	}
-	f, path, err := createExport(fileSafe(base) + ext)
+	f, path, err := createExport(exportDir, fileSafe(base)+ext)
 	if err != nil {
 		return a.showToast(err.Error())
 	}
@@ -280,10 +280,32 @@ func fileSafe(name string) string {
 	}, name)
 }
 
-// createExport makes the file name, or name-2, name-3 before the extension
-// when there is one already, which is not touched; it is made with the
-// mode the umask leaves, as a file made to be handed on.
-func createExport(name string) (*os.File, string, error) {
+// exportDir is where an export's file goes (§7.6「导出」): config's
+// export_dir, ~/dbData by default, resolved in New. Tests point it at a
+// directory of their own before the app is made, which New leaves.
+var exportDir string
+
+// resolveExportDir turns a leading ~/ in dir, export_dir's, into the home
+// directory (§7.6「导出」).
+func resolveExportDir(dir string) string {
+	rest, ok := strings.CutPrefix(dir, "~/")
+	if !ok {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return dir
+	}
+	return filepath.Join(home, rest)
+}
+
+// createExport makes the file name in dir, or name-2, name-3 before the
+// extension when there is one already, which is not touched; it is made
+// with the mode the umask leaves, as a file made to be handed on.
+func createExport(dir, name string) (*os.File, string, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, "", err
+	}
 	ext := filepath.Ext(name)
 	stem := strings.TrimSuffix(name, ext)
 	for i := 1; i < 100000; i++ {
@@ -291,10 +313,7 @@ func createExport(name string) (*os.File, string, error) {
 		if i > 1 {
 			n = fmt.Sprintf("%s-%d%s", stem, i, ext)
 		}
-		path, err := filepath.Abs(n)
-		if err != nil {
-			return nil, "", err
-		}
+		path := filepath.Join(dir, n)
 		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
 		if errors.Is(err, fs.ErrExist) {
 			continue

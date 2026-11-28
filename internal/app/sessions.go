@@ -190,7 +190,7 @@ func (a *App) gotSessionDialed(m sessionDialed) tea.Cmd {
 	s.Windows = []*Window{s.blankWindow()} // no query: one is made when it is wanted (F8.18)
 	a.sessions = append(a.sessions, s)
 	a.attach(s)
-	return a.loadCatalog(conns[start])
+	return tea.Batch(a.loadCatalog(conns[start]), a.pooledToast(conns[start]))
 }
 
 // killSession is x on a session's row (§7.8).

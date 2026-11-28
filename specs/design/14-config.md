@@ -67,6 +67,7 @@ keyword_case = "lower"
 tab_width    = 2                 # query 缩进与格式化共用
 autopairs    = true              # 输入括号、引号时补上另一半（§7.9）
 confirm_dangerous = true         # 执行没带 WHERE 的 delete / update、drop、truncate，以及保存里有删除行时先确认（§13，M6）
+export_dir = "~/dbData"         # 导出的 CSV / JSON 写到这一个目录（§7.6）
 border       = "single"          # single | rounded | double | bold | hidden，pane 和浮层的边框（M8 F8.10，取值同 lazygit；Unicode 没有粗圆角，所以粗和圆角二选一）
 
 [ui]                             # M15 F15.4

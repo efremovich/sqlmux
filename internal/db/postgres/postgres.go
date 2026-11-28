@@ -33,7 +33,8 @@ const cancelGrace = 5 * time.Second
 // it started, before any query sets its own schema in front of it (§8.6). dsn
 // goes through pgconn.ParseConfig, which reads PG* variables and ~/.pgpass;
 // password, when not "", wins over both. readOnly makes every transaction read
-// only, as the Meta connection is (§8.2).
+// only, as the Meta connection is (§8.2); behind a pooler that refuses the
+// startup parameter it does not, and Info.Pooled is true.
 func Connect(ctx context.Context, dsn, password string, readOnly bool) (*Conn, db.Info, error) {
 	cfg, err := pgconn.ParseConfig(dsn)
 	if err != nil {
@@ -72,19 +73,17 @@ func Connect(ctx context.Context, dsn, password string, readOnly bool) (*Conn, d
 		return nil, db.Info{}, err
 	}
 	c := &Conn{pg: pg}
-	q := "select current_setting('search_path'), current_database()" // the DSN may name no database
-	if refused {
-		// The pooler took no startup parameter: read-only as a SET on the
-		// first query. Unlike the startup message's, a SET does not come back
-		// after RESET / DISCARD ALL (ponytail).
-		q += ", set_config('default_transaction_read_only', 'on', false)"
-	}
-	r, err := c.Query(ctx, q)
+	// The DSN may name no database. A pooler that took no startup parameter
+	// gets no read-only SET either: a session-level setting stays on the
+	// backend it was made on, which a transaction-mode pooler hands to the
+	// next client, whose writes then fail with 25006 (§8.2). Pooled says so;
+	// the app's own check (§13) is all that is left.
+	r, err := c.Query(ctx, "select current_setting('search_path'), current_database()")
 	if err != nil {
 		c.Close()
 		return nil, db.Info{}, err
 	}
-	return c, db.Info{Addr: fmt.Sprintf("%s@%s:%d", cfg.User, cfg.Host, cfg.Port), Database: r.Rows[0][1].S, Path: r.Rows[0][0].S}, nil
+	return c, db.Info{Addr: fmt.Sprintf("%s@%s:%d", cfg.User, cfg.Host, cfg.Port), Database: r.Rows[0][1].S, Path: r.Rows[0][0].S, Pooled: refused}, nil
 }
 
 // refusedStartupParam is a pooler saying no to the read-only startup

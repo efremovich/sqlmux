@@ -250,6 +250,7 @@ func TestResultKeys(t *testing.T) {
 		t.Fatalf("R: %v", tabNames(res))
 	}
 	dir := t.TempDir()
+	exportDir = dir
 	wd, _ := os.Getwd()
 	if err := os.Chdir(dir); err != nil {
 		t.Fatal(err)
@@ -267,6 +268,19 @@ func TestResultKeys(t *testing.T) {
 	press(t, a, "q")
 	if a.run("tab.close", 0); tabNames(res) != "日志" {
 		t.Error("q or tab.close (:q) closed the log")
+	}
+}
+
+// Behind a connection pooler a run sets no search_path: a session-level one
+// stays on a backend the pooler shares with other clients (§8.6).
+func TestRunSchemaPooled(t *testing.T) {
+	d := &execDB{res: map[string]db.Result{"select 1": rows(1)}}
+	a, c := inRun(t, d, "select 1")
+	a.sess.Conns[0].startedPath, a.sess.Conns[0].pooled = `"$user", public`, true
+	c.schema = "agentable"
+	press(t, a, "<CR><CR>")
+	if strings.Join(d.ran, "; ") != "select 1\nLIMIT 501; select 1\nLIMIT 501" {
+		t.Fatalf("ran %q", d.ran)
 	}
 }
 

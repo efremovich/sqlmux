@@ -69,7 +69,10 @@ type Config struct {
 	// PreviewSave is `[grid] preview_save`: a save shows the statements first
 	// (§13, F17.10); a production connection's does whatever it says.
 	PreviewSave bool
-	theme       string // the name Parse read; Load finds the theme, as it touches the disk
+	// ExportDir is `export_dir`: where an export's file goes (§7.6「导出」),
+	// ~/dbData by default.
+	ExportDir string
+	theme     string // the name Parse read; Load finds the theme, as it touches the disk
 
 	// Leader and Bindings are keymaps.toml's raw [keys] and [map.*]
 	// entries; the keymap package gives them meaning.
@@ -87,7 +90,7 @@ type Config struct {
 }
 
 func Default() *Config {
-	return &Config{Theme: ui.TokyonightStorm, Icons: ui.NerdIcons, BaseIcons: ui.NerdIcons, ThemeName: "tokyonight-storm", Language: "en", Border: uv.NormalBorder(), Vim: true, Timeoutlen: 1000, TabWidth: 2, ResultHeight: 0.4, MaxRows: 500, HistoryMax: 1000, Hints: true, Tips: true, RedisDelimiter: ":", RedisScanKeys: 10000, RedisLoadAll: 5000, PreviewSave: true, KeywordCase: "lower", AutoPairs: true, ConfirmDangerous: true, GridFullWidth: 22, TreeWidth: 32}
+	return &Config{Theme: ui.TokyonightStorm, Icons: ui.NerdIcons, BaseIcons: ui.NerdIcons, ThemeName: "tokyonight-storm", Language: "en", Border: uv.NormalBorder(), Vim: true, Timeoutlen: 1000, TabWidth: 2, ResultHeight: 0.4, MaxRows: 500, HistoryMax: 1000, Hints: true, Tips: true, RedisDelimiter: ":", RedisScanKeys: 10000, RedisLoadAll: 5000, PreviewSave: true, KeywordCase: "lower", AutoPairs: true, ConfirmDangerous: true, GridFullWidth: 22, TreeWidth: 32, ExportDir: "~/dbData"}
 }
 
 // Dir is $XDG_CONFIG_HOME/sqlmux, falling back to ~/.config/sqlmux on every
@@ -157,6 +160,7 @@ func Parse(data string) (*Config, error) {
 		FormatPrg  string   `toml:"formatprg"`
 		AutoPairs  *bool    `toml:"autopairs"`
 		Dangerous  *bool    `toml:"confirm_dangerous"`
+		ExportDir  *string  `toml:"export_dir"`
 		Query      struct {
 			MaxRows    *int  `toml:"max_rows"`
 			HistoryMax *int  `toml:"history_max"`
@@ -250,6 +254,12 @@ func Parse(data string) (*Config, error) {
 	}
 	if raw.Dangerous != nil {
 		c.ConfirmDangerous = *raw.Dangerous
+	}
+	if e := raw.ExportDir; e != nil {
+		if *e == "" {
+			return nil, errors.New(`export_dir = "": must not be empty`)
+		}
+		c.ExportDir = *e
 	}
 	if n := raw.Query.MaxRows; n != nil {
 		if *n <= 0 {
