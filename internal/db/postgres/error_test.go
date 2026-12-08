@@ -28,6 +28,28 @@ func TestErrorOf(t *testing.T) {
 	}
 }
 
+// A pooler's no to default_transaction_read_only, and what is not one: the
+// startup message's parameters are the ones in pgconn's Config.RuntimeParams.
+func TestRefusedStartupParam(t *testing.T) {
+	no := &pgconn.PgError{Severity: "FATAL", Code: "08P01", Message: "unsupported startup parameter: default_transaction_read_only"}
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"pooler", errors.Join(no, io.EOF), true},
+		{"wrapped", fmt.Errorf("failed to connect: %w", no), true},
+		{"the user's parameter", &pgconn.PgError{Code: "08P01", Message: "unsupported startup parameter: options"}, false},
+		{"another 08P01", &pgconn.PgError{Code: "08P01", Message: "bind message supplies 0 parameters"}, false},
+		{"another failure", errors.Join(&pgconn.PgError{Code: "28P01", Message: "password authentication failed"}, io.EOF), false},
+		{"not the server's", errors.New("conn closed"), false},
+	} {
+		if got := refusedStartupParam(tc.err); got != tc.want {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 // The hand-built errors: pgconn's own, and the server's, by Severity. The
 // real ones, from a killed, cut or closed connection, are TestBrokenSamples's.
 func TestBroken(t *testing.T) {

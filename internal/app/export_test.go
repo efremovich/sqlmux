@@ -84,10 +84,11 @@ func ordersStream(n int) *streamDB {
 }
 
 // inDir runs the rest of the test in a directory of its own, where exports
-// are written.
+// are written (exportDir), and returns it.
 func inDir(t *testing.T) string {
 	dir := t.TempDir()
 	t.Chdir(dir)
+	exportDir = dir
 	return dir
 }
 
@@ -496,5 +497,19 @@ func TestFileSafe(t *testing.T) {
 		if got := fileSafe(name); got != want {
 			t.Errorf("%q: %q, want %q", name, got, want)
 		}
+	}
+}
+
+// export_dir's ~/ is the home directory (§7.6「导出」).
+func TestResolveExportDir(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip("no home directory")
+	}
+	if got := resolveExportDir("~/dbData"); got != filepath.Join(home, "dbData") {
+		t.Errorf("~/dbData: %q", got)
+	}
+	if got := resolveExportDir("/abs/dir"); got != "/abs/dir" {
+		t.Errorf("absolute: %q", got)
 	}
 }

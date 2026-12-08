@@ -97,6 +97,8 @@ SH
   # F6.7: statements without a WHERE ask first by default. The older scripts run such statements on purpose, so they get
   # confirm_dangerous = false unless a script's own config.toml says otherwise (f6.7 turns it on).
   grep -qs '^confirm_dangerous' "$E2E_TMP/config/sqlmux/config.toml" || prepend_cfg 'confirm_dangerous = false'
+  # exports go to the run's own directory, never the user's ~/dbData (AGENTS.md「隔离用户数据」)
+  grep -qs '^export_dir' "$E2E_TMP/config/sqlmux/config.toml" || prepend_cfg "export_dir = \"$E2E_TMP\""
   # F7.6: the default language is English. The scripts' assertions are in Chinese, so they get language = "zh" unless a
   # script's own config.toml sets one; E2E_NOLANG=1 skips it (f6.4 tests the default language itself).
   [[ -n $E2E_NOLANG ]] || grep -qs '^language' "$E2E_TMP/config/sqlmux/config.toml" || prepend_cfg 'language = "zh"'

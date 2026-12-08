@@ -278,7 +278,8 @@ var en = map[string]string{
 	"范围":             "Scope",
 	"表":              "Table",
 	"连接还没连上":         "The connection is not up yet",
-	"重新执行":           "Run again",
+	"%s：经连接池，数据库不设只读，query 的 schema 不生效": "%s: behind a connection pooler, so no read-only in the database and a query's schema is not applied",
+	"重新执行": "Run again",
 
 	// Keys: the export, and what is wrong in keymaps.toml
 	"<%s>：<Leader> 不能带修饰键": "<%s>: <Leader> takes no modifier",

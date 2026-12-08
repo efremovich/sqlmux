@@ -380,7 +380,7 @@ func (s *Conn) mainSetup(ctx context.Context, c db.Conn, schema string) (set str
 		s.mainPath, s.mainOn = "", c
 	}
 	switch tx := db.TxStatus(c); {
-	case schema == "":
+	case schema == "", s.pooled: // behind a pooler a session's search_path would stay on a backend shared with other clients (§8.6)
 	case tx == 'E':
 		s.mainPath = ""
 	case s.mainPath != schema:

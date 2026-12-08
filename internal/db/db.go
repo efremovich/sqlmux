@@ -170,9 +170,12 @@ type Engine interface {
 
 // Info is where a connection landed: user@host:port for the status bar,
 // the database for query titles, the schema path it started with
-// (§7.8, §8.6).
+// (§7.8, §8.6). Pooled is whether a connection pooler answered, one that
+// refused the read-only startup parameter: no session setting is safe there
+// (§8.2).
 type Info struct {
 	Addr, Database, Path string
+	Pooled               bool
 }
 
 // ServerError is err as the result area's log and an error bar show it

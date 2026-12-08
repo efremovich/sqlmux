@@ -142,7 +142,7 @@ func (a *App) gotConnected(m connected) tea.Cmd {
 		return failed()
 	}
 	c.take(m.d)
-	cmds := []tea.Cmd{a.loadCatalog(c)}
+	cmds := []tea.Cmd{a.loadCatalog(c), a.pooledToast(c)}
 	for _, t := range waiting() {
 		if why := t.stayReason(); why != "" { // begun, or running, meanwhile
 			cmds = append(cmds, a.showToast(why))
@@ -151,6 +151,15 @@ func (a *App) gotConnected(m connected) tea.Cmd {
 		cmds = append(cmds, a.switchConn(t, c, cmp.Or(t.wantSchema, c.Schema)))
 	}
 	return tea.Batch(cmds...)
+}
+
+// pooledToast says what a connection behind a pooler goes without, nil for
+// one that is not (§8.2).
+func (a *App) pooledToast(c *Conn) tea.Cmd {
+	if !c.pooled {
+		return nil
+	}
+	return a.showToast(i18n.T("%s：经连接池，数据库不设只读，query 的 schema 不生效", c.label()))
 }
 
 // catalogMsg is what loadCatalog read.

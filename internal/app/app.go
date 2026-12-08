@@ -158,6 +158,9 @@ func New(cfg *config.Config, keys *keymap.Map, sess *Session, st *config.State, 
 		keys: keys, res: keymap.NewResolver(keys), sess: sess, sessions: []*Session{sess},
 		mouse: uv.Pos(-1, -1), warning: JoinNotes(warning, sess.warning), state: st,
 	}
+	if exportDir == "" { // a test may have pointed exports at its own directory first
+		exportDir = resolveExportDir(cfg.ExportDir)
+	}
 	a.plainQueries()
 	if a.tipsOn {
 		a.nextTip()

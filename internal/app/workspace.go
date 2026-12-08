@@ -271,6 +271,7 @@ type Conn struct {
 	DB                    string
 	startedPath, mainPath string
 	mainOn                db.Conn // the connection mainPath is of; another is a redial's (F8.19)
+	pooled                bool    // behind a connection pooler: a session's search_path is not kept to (§8.2, §8.6)
 	// cmds are a Redis server's commands, as COMMAND listed them when the
 	// connection came up: what writes, what is dangerous (§9.8); nil when it
 	// would not say
@@ -881,11 +882,12 @@ func dial(ctx context.Context, spec config.Connection) (dialed, error) {
 	if err != nil {
 		return dialed{}, err
 	}
-	meta, _, err := connectTo(ctx, spec, true)
+	meta, metaInfo, err := connectTo(ctx, spec, true)
 	if err != nil {
 		main.Close()
 		return dialed{}, err
 	}
+	info.Pooled = metaInfo.Pooled // Meta always asks for read-only, so a pooler's no shows there, not on a read-write Main (§8.2)
 	return dialed{main, meta, info, spec}, nil
 }
 
@@ -936,7 +938,7 @@ func tunneled(ctx context.Context, spec config.Connection) context.Context {
 // take makes c connected over d.
 func (c *Conn) take(d dialed) {
 	c.State, c.Main, c.Meta, c.disconnected = connReady, c.worker(d.main, d.spec, false), c.worker(d.meta, d.spec, true), false
-	c.Addr, c.DB, c.startedPath = d.info.Addr, d.info.Database, d.info.Path
+	c.Addr, c.DB, c.startedPath, c.pooled = d.info.Addr, d.info.Database, d.info.Path, d.info.Pooled
 	if c.Spec.Database != "" { // two of the server's databases differ by the address alone in the status bar
 		c.Addr += "/" + c.DB
 	}

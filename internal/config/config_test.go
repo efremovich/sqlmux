@@ -104,6 +104,20 @@ func TestGridFullWidthDefault(t *testing.T) {
 	}
 }
 
+// export_dir is where an export's file goes (§7.6「导出」): ~/dbData by
+// default, an empty one is an error.
+func TestExportDir(t *testing.T) {
+	if c, err := Parse(""); err != nil || c.ExportDir != "~/dbData" {
+		t.Errorf("default: %q %v", c.ExportDir, err)
+	}
+	if c, err := Parse(`export_dir = "/srv/exports"`); err != nil || c.ExportDir != "/srv/exports" {
+		t.Errorf("set: %q %v", c.ExportDir, err)
+	}
+	if _, err := Parse(`export_dir = ""`); err == nil {
+		t.Error(`export_dir = "": expected an error`)
+	}
+}
+
 // Keys belong in keymaps.toml, and only keys (F5.9).
 func TestParseErrors(t *testing.T) {
 	for _, s := range []string{

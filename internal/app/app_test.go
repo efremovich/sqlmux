@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"math"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -39,9 +40,10 @@ func TestMain(m *testing.M) {
 	clipTools = nil // OSC 52: the user's clipboard stays theirs
 	dir, _ := os.MkdirTemp("", "sqlmux-app-test")
 	testData = dir
-	os.Setenv("XDG_STATE_HOME", dir)  // saves the state from the Cmds tests run go here, not the user's
-	os.Setenv("XDG_DATA_HOME", dir)   // and the queries
-	os.Setenv("XDG_CONFIG_HOME", dir) // and a form's connection
+	os.Setenv("XDG_STATE_HOME", dir)         // saves the state from the Cmds tests run go here, not the user's
+	os.Setenv("XDG_DATA_HOME", dir)          // and the queries
+	os.Setenv("XDG_CONFIG_HOME", dir)        // and a form's connection
+	exportDir = filepath.Join(dir, "dbData") // exports stay out of the user's ~/dbData
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)

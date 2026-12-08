@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -62,16 +63,36 @@ func Connect(ctx context.Context, dsn, password string, readOnly bool) (*Conn, d
 		cfg.LookupFunc = func(_ context.Context, host string) ([]string, error) { return []string{host}, nil }
 	}
 	pg, err := pgconn.ConnectConfig(ctx, cfg)
+	refused := err != nil && readOnly && refusedStartupParam(err)
+	if refused { // a pooler refuses the parameters it does not know (§8.2): dial again without it
+		delete(cfg.RuntimeParams, "default_transaction_read_only")
+		pg, err = pgconn.ConnectConfig(ctx, cfg)
+	}
 	if err != nil {
 		return nil, db.Info{}, err
 	}
 	c := &Conn{pg: pg}
-	r, err := c.Query(ctx, "select current_setting('search_path'), current_database()") // the DSN may name no database
+	// The DSN may name no database. A pooler that took no startup parameter
+	// gets no read-only SET either: a session-level setting stays on the
+	// backend it was made on, which a transaction-mode pooler hands to the
+	// next client, whose writes then fail with 25006 (§8.2). Pooled says so;
+	// the app's own check (§13) is all that is left.
+	r, err := c.Query(ctx, "select current_setting('search_path'), current_database()")
 	if err != nil {
 		c.Close()
 		return nil, db.Info{}, err
 	}
-	return c, db.Info{Addr: fmt.Sprintf("%s@%s:%d", cfg.User, cfg.Host, cfg.Port), Database: r.Rows[0][1].S, Path: r.Rows[0][0].S}, nil
+	return c, db.Info{Addr: fmt.Sprintf("%s@%s:%d", cfg.User, cfg.Host, cfg.Port), Database: r.Rows[0][1].S, Path: r.Rows[0][0].S, Pooled: refused}, nil
+}
+
+// refusedStartupParam is a pooler saying no to the read-only startup
+// parameter: pgbouncer's FATAL "unsupported startup parameter:
+// default_transaction_read_only" (SQLSTATE 08P01). A no to the user's own
+// parameter in the dsn is not this: that one is theirs to fix.
+func refusedStartupParam(err error) bool {
+	var pe *pgconn.PgError
+	return errors.As(err, &pe) && pe.Code == "08P01" &&
+		strings.Contains(pe.Message, "startup parameter") && strings.Contains(pe.Message, "default_transaction_read_only")
 }
 
 // WithDatabase is dsn naming database name instead of the one it names: a

@@ -71,6 +71,7 @@ keyword_case = "lower"
 tab_width    = 2                 # query 缩进与格式化共用
 autopairs    = true              # 输入括号、引号时补上另一半（§7.9）
 confirm_dangerous = true         # 执行没带 WHERE 的 delete / update、drop、truncate，以及保存里有删除行时先确认（§13，M6）
+export_dir = "~/dbData"         # 导出的 CSV / JSON 写到这一个目录（§7.6）
 border       = "single"          # single | rounded | double | bold | hidden，pane 和浮层的边框（M8 F8.10，取值同 lazygit；Unicode 没有粗圆角，所以粗和圆角二选一）
 border_focus_style = ""          # M21 F21.5：聚焦的 pane 和浮层的线型，取值同 border，空跟 border（rounded + bold 时聚焦的是直角，切焦点四个角跟着变）
 default_connection = ""          # M21 F21.2：--table / --sql / 没有 last.toml 时用的连接，空用 connections.toml 的第一个
